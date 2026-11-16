@@ -47,7 +47,6 @@
             )
             yt-dlp
             graphify
-            claude-code
             jujutsu
             jjui
             stirling-pdf-desktop

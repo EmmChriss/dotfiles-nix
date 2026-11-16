@@ -24,7 +24,7 @@ in {
         "Hostname" = "116.203.189.106";
         "User" = "morga";
       };
-      "doku gateway1 gateway2 pg1 pg2 client1 client2 client3 service1" = {
+      "ionos.doku-coach.de doku gateway1 gateway2 pg1 pg2 client1 client2 client3 service1" = {
         "PubkeyAuthentication" = "yes";
         "IdentityFile" = key "moon42_ionos";
         "CertificateFile" = key "moon42_ionos_cert";

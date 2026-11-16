@@ -15,7 +15,6 @@ lib.mkMerge [
       enable = true;
       settings = {
         revisions.revset = "..";
-        revsets.git-sign-on-push = "~signed() & mine()";
         ui = {
           auto_refresh_interval = 3;
           flash_message_display_seconds = 0;

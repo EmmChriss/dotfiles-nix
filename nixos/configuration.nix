@@ -79,17 +79,31 @@
       enable = true;
       wifi.powersave = true;
 
-      dns = "none";
+      dns = "systemd-resolved";
+      connectionConfig = {
+        "ipv4.ignore-auto-dns" = true;
+        "ipv6.ignore-auto-dns" = true;
+      };
     };
 
     useDHCP = false;
     dhcpcd.enable = false;
     nameservers = [
-      "1.1.1.1"
-      "1.0.0.1"
+      "9.9.9.9#dns.quad9.net"
+      "1.1.1.1#cloudflare-dns.com"
       "8.8.8.8"
       "8.8.4.4"
     ];
+  };
+
+  services.resolved = {
+    enable = true;
+    settings.Resolve = {
+      DNSOverTLS = true;
+      DNSSEC = true;
+      Domains = ["~."];
+      FallbackDNS = [];
+    };
   };
 
   # Locale
@@ -117,18 +131,26 @@
     };
   };
 
-  environment.systemPackages = [
-    pkgs.wireguard-tools
+  environment.systemPackages =
+    [
+      pkgs.wireguard-tools
 
-    # Power monitor with system access
-    # NOTE: powertop can be started as a service, but it messes with my wireless
-    # mouse, and I didn't look into how to disable just that
-    # powerManagement.powertop.enable = true;
-    pkgs.powertop
+      # Power monitor with system access
+      # NOTE: powertop can be started as a service, but it messes with my wireless
+      # mouse, and I didn't look into how to disable just that
+      # powerManagement.powertop.enable = true;
+      pkgs.powertop
 
-    # adb and others
-    pkgs.android-tools
-  ];
+      # adb and others
+      pkgs.android-tools
+    ]
+    ++ (with pkgs; [
+      # support both 32- and 64-bit applications
+      wineWow64Packages.stable
+
+      # native wayland support (unstable)
+      wineWow64Packages.waylandFull
+    ]);
 
   # Audio
   # see NixOS Wiki:Audio
