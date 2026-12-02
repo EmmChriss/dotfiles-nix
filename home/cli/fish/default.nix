@@ -44,17 +44,17 @@ in {
       "--border"
     ];
     # alt-c
-    changeDirWidgetCommand = "${fd} -H -td";
-    changeDirWidgetOptions = [
+    changeDirWidget.command = "${fd} -H -td";
+    changeDirWidget.options = [
       "--preview '${tree} -C {} | head -200'"
     ];
     # ctrl-t
-    fileWidgetCommand = "${fd} -H -tf";
-    fileWidgetOptions = [
+    fileWidget.command = "${fd} -H -tf";
+    fileWidget.options = [
       "--preview 'head {}'"
     ];
     # ctrl-r
-    historyWidgetOptions = [];
+    historyWidget.options = [];
   };
 
   # enable fish shell

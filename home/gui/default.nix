@@ -17,14 +17,13 @@
 
   home.packages = with pkgs; [
     # default apps
-    libreoffice-still
+    libreoffice
     loupe
     papers
     vlc
     mpv
     calibre
     jellyfin-media-player
-    zoom
     stirling-pdf-desktop
 
     nautilus
@@ -33,7 +32,6 @@
 
     qbittorrent-enhanced
     teams-for-linux
-    popcorntime
 
     # creation
     typora
@@ -67,7 +65,6 @@
       qbittorrent-enhanced
       inkscape
       teams-for-linux
-      zoom
     ];
   };
 
@@ -77,6 +74,7 @@
   };
 
   home.pointerCursor = {
+    enable = true;
     gtk.enable = true;
     package = pkgs.bibata-cursors;
     name = "Bibata-Modern-Classic";

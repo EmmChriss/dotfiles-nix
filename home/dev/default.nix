@@ -23,7 +23,6 @@
     uv
 
     # cloud
-    heroku
     flyctl
 
     # web

@@ -5,10 +5,10 @@ update:
     nix flake update && nix flake archive
 
 os:
-    nh os switch . --fallback --show-activation-logs --use-substitutes
+    nh os switch . --fallback --use-substitutes
 
 home:
-    nh home switch . --fallback --show-activation-logs --use-substitutes
+    nh home switch . --fallback --use-substitutes
 
 upgrade: format update boot home clean
 
@@ -19,10 +19,10 @@ home-rollback:
     home-manager switch --rollback --flake .
 
 boot:
-    nh os boot . --fallback --show-activation-logs --use-substitutes
+    nh os boot . --fallback --use-substitutes
 
 test:
-    nh os test . --fallback --show-activation-logs --use-substitutes
+    nh os test . --fallback --use-substitutes
 
 repair:
     nix-store --verify --repair --check-contents
