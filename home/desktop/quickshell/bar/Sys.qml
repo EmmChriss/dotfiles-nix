@@ -93,6 +93,9 @@ Singleton {
 
   // --- backlight (via the `bl` script and its cache file) ---
   property int backlight: 0
+  // each time `bl` writes its cache file, even with the same value (a key press
+  // at 0 or 100 %), so the OSD shows then too
+  signal backlightWritten()
   readonly property string backlightIcon: backlight < 34 ? "brightness_low" : backlight < 67 ? "brightness_medium" : "brightness_high"
 
   // --- rapid charge (`ideapad-rc`, sudo + acpi_call; read on demand, not polled) ---
@@ -209,7 +212,10 @@ Singleton {
     path: `${Quickshell.env("XDG_RUNTIME_DIR")}/bl`
     watchChanges: true; printErrors: false
     onFileChanged: reload()
-    onLoaded: if (!blDebounce.running) root.backlight = parseInt(text()) || 0
+    onLoaded: if (!blDebounce.running) {
+      root.backlight = parseInt(text()) || 0;
+      root.backlightWritten();
+    }
   }
   Process {
     // creates the cache file if missing

@@ -299,4 +299,6 @@ PanelWindow {
     open: bar.openPopup === "power"
     onDismissed: bar.openPopup = ""
   }
+
+  Osd { bar: bar }
 }
