@@ -95,6 +95,10 @@ Singleton {
   property int backlight: 0
   readonly property string backlightIcon: backlight < 34 ? "brightness_low" : backlight < 67 ? "brightness_medium" : "brightness_high"
 
+  // --- rapid charge (`ideapad-rc`, sudo + acpi_call; read on demand, not polled) ---
+  property bool rapidCharge: false
+  property bool rapidChargeAvailable: false
+
   // --- vpn ---
   property bool vpnUp: false
 
@@ -121,6 +125,14 @@ Singleton {
   function setBacklight(pct: int) {
     backlight = Math.max(0, Math.min(100, pct));
     blDebounce.restart();
+  }
+  function refreshRapidCharge() {
+    if (!rapidSet.running) rapidStatus.running = true;
+  }
+  function setRapidCharge(on: bool) {
+    rapidCharge = on;   // optimistic; rapidStatus corrects it afterwards
+    rapidSet.command = ["ideapad-rc", on ? "enable" : "disable"];
+    rapidSet.running = true;
   }
   function toggleVpn() {
     Quickshell.execDetached(["systemctl", vpnUp ? "stop" : "start", `wg-quick-${Theme.vpnInterface}.service`]);
@@ -207,6 +219,23 @@ Singleton {
   Timer {
     id: blDebounce; interval: 40
     onTriggered: Quickshell.execDetached(["bl", String(root.backlight)])
+  }
+
+  Process {
+    id: rapidStatus
+    running: true
+    command: ["ideapad-rc", "status"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const s = text.trim();
+        root.rapidChargeAvailable = s === "on" || s === "off";
+        if (root.rapidChargeAvailable) root.rapidCharge = s === "on";
+      }
+    }
+  }
+  Process {
+    id: rapidSet
+    onExited: rapidStatus.running = true
   }
 
   Process {

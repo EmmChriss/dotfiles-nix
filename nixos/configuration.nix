@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   inputs,
   outputs,
@@ -277,6 +278,11 @@
     "fs.aio-max-nr" = 10485760;
     "fs.file-max" = 10485760;
   };
+
+  # acpi_call: rapid charge toggle (`ideapad-rc`); ideapad_laptop has no
+  # rapid-charge support, only conservation mode (charge_types Long_Life)
+  boot.extraModulePackages = [config.boot.kernelPackages.acpi_call];
+  boot.kernelModules = ["acpi_call"];
 
   boot.kernelParams = [
     # enable zram compressed swap LRU

@@ -14,6 +14,19 @@ Popout {
     checked: true
   }
 
+  onOpenChanged: if (open) Sys.refreshRapidCharge()
+
+  // hidden when `ideapad-rc status` fails (no acpi_call, unknown firmware)
+  Card {
+    visible: Sys.rapidChargeAvailable
+    icon: "bolt"
+    title: "Rapid charge"
+    subtitle: Sys.rapidCharge ? "On · conservation mode off" : "Off"
+    hasSwitch: true
+    checked: Sys.rapidCharge
+    onToggled: Sys.setRapidCharge(!Sys.rapidCharge)
+  }
+
   Rectangle {
     width: parent.width
     implicitHeight: info.implicitHeight + 24

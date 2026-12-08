@@ -1,14 +1,49 @@
 #!/bin/sh
+# Rapid charge on Lenovo IdeaPads (15ARH05) through the acpi_call kernel module.
+# Rapid charge and conservation mode (battery charge_types "Long_Life") exclude
+# each other: enable turns conservation off, disable turns it back on.
 
 usage() {
-	[ -n "$1" ] && echo "$1"
-	echo "$0 [status | enable | disable | enable_until PERC]"
-	exit
+	[ -n "$1" ] && echo "$1" >&2
+	echo "$0 [status | enable | disable | enable_until PERC]" >&2
+	echo "status prints on or off" >&2
+	exit 1
 }
 
+# call an ACPI method, print its result
+call() {
+	printf '%s\n' "$1" | sudo tee /proc/acpi/call >/dev/null
+	sudo cat /proc/acpi/call | tr -d '\0'
+}
+
+charge_types() {
+	printf '%s\n' "$1" | sudo tee /sys/class/power_supply/BAT*/charge_types >/dev/null
+}
+
+status() {
+	out="$(call '\_SB.PCI0.LPC0.EC0.QCHO')"
+	case "$out" in
+		0x1) echo on ;;
+		0x0) echo off ;;
+		*) echo "unexpected QCHO result: $out" >&2; exit 1 ;;
+	esac
+}
+
+enable() {
+	charge_types Standard
+	call '\_SB.PCI0.LPC0.EC0.VPC0.SBMC 0x07' >/dev/null
+}
+
+disable() {
+	call '\_SB.PCI0.LPC0.EC0.VPC0.SBMC 0x08' >/dev/null
+	charge_types Long_Life
+}
+
+# wait until the battery reaches PERC, then disable
 until_perc() {
-	trap 'ideapad-cm enable' EXIT 
-	
+	trap disable EXIT
+	trap exit INT TERM HUP
+
 	target_perc="$1"
 	while :; do
 		perc="$(cat /sys/class/power_supply/BAT*/capacity)"
@@ -19,35 +54,14 @@ until_perc() {
 
 [ -f "/proc/acpi/call" ] || usage "acpi_call module not loaded"
 
-if [ "$1" = status ] || [ -z "$1" ]; then
-	cmd=status
-elif [ "$1" = enable ]; then
-	cmd=enable
-elif [ "$1" = disable ]; then
-	cmd=disable
-elif [ "$1" = enable_until ] && [ -n "$2" ]; then
-	cmd=enable_until
-	perc="$2"
-else
-	usage
-fi
-
-case $cmd in
-	status)
-		sudo sh -c "echo '\_SB.PCI0.LPC0.EC0.QCHO' > /proc/acpi/call"
-		sudo cat /proc/acpi/call; printf '\n'
-	;;
-	
-	enable)
-		echo '\_SB.PCI0.LPC0.EC0.VPC0.SBMC 0x07' | sudo tee /proc/acpi/call
-	;;
-	
-	disable)
-		echo '\_SB.PCI0.LPC0.EC0.VPC0.SBMC 0x08' | sudo tee /proc/acpi/call
-	;;
-	
+case "$1" in
+	status | "") status ;;
+	enable) enable ;;
+	disable) disable ;;
 	enable_until)
-		echo '\_SB.PCI0.LPC0.EC0.VPC0.SBMC 0x07' | sudo tee /proc/acpi/call
-		{ until_perc "$perc" </dev/null >/dev/null & } &
+		[ -n "$2" ] || usage
+		enable
+		{ until_perc "$2" </dev/null >/dev/null 2>&1 & } &
 	;;
+	*) usage ;;
 esac
