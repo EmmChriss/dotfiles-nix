@@ -47,6 +47,17 @@ Popout {
       onMoved: v => Audio.setMicVolume(v)
       onIconClicked: Audio.toggleMic()
     }
+    Item { width: 1; height: 6; visible: Audio.sources.length > 1 }
+    Repeater {
+      model: Audio.sources.length > 1 ? Audio.sources : []
+      ListRow {
+        required property var modelData
+        icon: Audio.sourceIcon(modelData)
+        text: modelData.description || modelData.nickname || modelData.name
+        selected: modelData === Audio.source
+        onClicked: Audio.setSource(modelData)
+      }
+    }
   }
 
   Card {

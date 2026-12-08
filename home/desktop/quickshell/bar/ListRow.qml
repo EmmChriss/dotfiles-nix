@@ -9,6 +9,8 @@ Rectangle {
   property string trailingIcon
   property bool selected: false
   property bool danger: false
+  // extra controls at the right end, above the row's own click area
+  property alias trailing: trail.data
   signal clicked()
 
   width: parent ? parent.width : 0
@@ -22,7 +24,7 @@ Rectangle {
   RowLayout {
     anchors.fill: parent
     anchors.leftMargin: 12
-    anchors.rightMargin: 12
+    anchors.rightMargin: 12 + (trail.implicitWidth > 0 ? trail.implicitWidth + 8 : 0)
     spacing: 12
     Icon {
       visible: root.icon !== ""
@@ -46,5 +48,12 @@ Rectangle {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onClicked: root.clicked()
+  }
+  Row {
+    id: trail
+    anchors.right: parent.right
+    anchors.rightMargin: 6
+    anchors.verticalCenter: parent.verticalCenter
+    spacing: 4
   }
 }
