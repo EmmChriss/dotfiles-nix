@@ -75,5 +75,14 @@ Singleton {
   }
   readonly property string battery: "BAT0"
   readonly property string vpnInterface: "protonvpn"
+  // Mounts listed under Storage in the system popup (unmounted ones are skipped).
+  // low: free GiB below which the system module shows the mount, its free space
+  // and an icon (warning color; error below half of it). 0 = listed, not watched.
+  readonly property var storageMounts: [
+    { path: "/", low: 10 },
+    { path: "/boot", low: 0.2 },
+    { path: "/mnt/data", low: 0 },
+    { path: "/mnt/win", low: 0 },
+  ]
   readonly property var terminal: ["uwsm-app", "--", "alacritty", "-e"]
 }

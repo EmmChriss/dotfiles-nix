@@ -187,7 +187,8 @@ PanelWindow {
       }
     }
 
-    // system module: load and free memory; cpu, swap and the graph are in the popup
+    // system module: load, free memory, and low watched mounts; cpu, swap, the
+    // graph and all storage are in the popup
     Pill {
       id: systemPill
       active: bar.openPopup === "system"
@@ -206,6 +207,19 @@ PanelWindow {
           color: systemPill.active ? Theme.primaryInk : Sys.memUsedPct >= 90 ? Theme.error : Sys.memUsedPct >= 85 ? Theme.warning : Theme.text
         }
         FixedText { sample: "00.0G"; text: `${Sys.memAvailGiB.toFixed(1)}G`; color: systemPill.ink }
+      }
+      // watched mounts below their Theme.storageMounts threshold
+      Repeater {
+        model: Sys.storageLow
+        RowLayout {
+          required property var modelData
+          spacing: 2
+          Icon {
+            name: "hard_drive"; size: 16; filled: true
+            color: systemPill.active ? Theme.primaryInk : parent.modelData.isCritical ? Theme.error : Theme.warning
+          }
+          StyledText { text: `${parent.modelData.path} ${Sys.fmtBytes(parent.modelData.avail)}`; color: systemPill.ink }
+        }
       }
     }
 

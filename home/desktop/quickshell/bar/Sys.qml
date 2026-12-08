@@ -102,6 +102,11 @@ Singleton {
   property bool rapidCharge: false
   property bool rapidChargeAvailable: false
 
+  // --- storage (df, Theme.storageMounts) ---
+  // [{ path, size, avail (bytes), low (bytes, 0 = not watched), isLow, isCritical }]
+  property var storage: []
+  readonly property var storageLow: storage.filter(s => s.isLow)
+
   // --- vpn ---
   property bool vpnUp: false
 
@@ -137,6 +142,15 @@ Singleton {
     rapidSet.command = ["ideapad-rc", on ? "enable" : "disable"];
     rapidSet.running = true;
   }
+  function refreshStorage() { dfProc.running = true; }
+  // bytes -> "512M", "8.2G", "236G", "1.2T"
+  function fmtBytes(b: real): string {
+    const g = b / 1073741824;
+    if (g < 1) return `${Math.round(b / 1048576)}M`;
+    if (g < 100) return `${g.toFixed(1)}G`;
+    if (g < 1024) return `${Math.round(g)}G`;
+    return `${(g / 1024).toFixed(1)}T`;
+  }
   function toggleVpn() {
     Quickshell.execDetached(["systemctl", vpnUp ? "stop" : "start", `wg-quick-${Theme.vpnInterface}.service`]);
   }
@@ -154,6 +168,10 @@ Singleton {
   Timer {
     interval: 5000; running: true; repeat: true; triggeredOnStart: true
     onTriggered: bat.reload()
+  }
+  Timer {
+    interval: 30000; running: true; repeat: true; triggeredOnStart: true
+    onTriggered: root.refreshStorage()
   }
 
   FileView {
@@ -225,6 +243,28 @@ Singleton {
   Timer {
     id: blDebounce; interval: 40
     onTriggered: Quickshell.execDetached(["bl", String(root.backlight)])
+  }
+
+  // df skips paths it can't stat (exit code != 0, other lines still printed); a path
+  // that isn't mounted reports its parent mount, so it's matched by target
+  Process {
+    id: dfProc
+    command: ["df", "-B1", "--output=size,avail,target"].concat(Theme.storageMounts.map(m => m.path))
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const byTarget = {};
+        for (const line of text.trim().split("\n").slice(1)) {
+          const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
+          if (m) byTarget[m[3]] = { size: Number(m[1]), avail: Number(m[2]) };
+        }
+        root.storage = Theme.storageMounts.filter(c => byTarget[c.path]).map(c => {
+          const d = byTarget[c.path];
+          const low = (c.low ?? 0) * 1073741824;
+          return { path: c.path, size: d.size, avail: d.avail, low: low,
+                   isLow: low > 0 && d.avail < low, isCritical: low > 0 && d.avail < low / 2 };
+        });
+      }
+    }
   }
 
   Process {
