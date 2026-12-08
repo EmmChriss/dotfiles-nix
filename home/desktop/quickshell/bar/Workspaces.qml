@@ -87,47 +87,34 @@ Rectangle {
           Behavior on color { CAnim {} }
         }
 
-        Row {
+        // normal colors; under a filled indicator the ink copy below covers it
+        WorkspaceContent {
           id: content
           anchors.centerIn: parent
-          spacing: 5
-          StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: ws.modelData.name
-            font.pixelSize: Theme.fontSizeSmall
-            font.weight: Font.Medium   // constant: a bold active label is wider and shifts the row
-            color: ws.current ? (root.focused ? Theme.primaryInk : Theme.primary) : ws.apps.length > 0 ? Theme.text : Theme.alpha(Theme.subtext, 0.6)
-          }
-          Repeater {
-            model: ws.apps
-            Item {
-              required property var modelData
-              anchors.verticalCenter: parent.verticalCenter
-              implicitWidth: 16
-              implicitHeight: 16
-              AppIcon {
-                anchors.fill: parent
-                appId: parent.modelData.appId
-                title: parent.modelData.title
-                tint: ws.current ? (root.focused ? Theme.primaryInk : Theme.primary) : Theme.text
-                opacity: parent.modelData.active || ws.current ? 1 : 0.65
-                Behavior on tint { CAnim {} }
-              }
-              Rectangle {
-                visible: parent.modelData.count > 1
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                anchors.margins: -3
-                width: 11; height: 11; radius: 5.5
-                color: Theme.surfaceContainerHighest
-                StyledText {
-                  anchors.centerIn: parent
-                  text: parent.parent.modelData.count
-                  font.pixelSize: 8
-                  font.bold: true
-                }
-              }
-            }
+          name: ws.modelData.name
+          apps: ws.apps
+          current: ws.current
+          labelColor: ws.current && !root.focused ? Theme.primary
+                    : ws.apps.length > 0 ? Theme.text : Theme.alpha(Theme.subtext, 0.6)
+          iconTint: ws.current && !root.focused ? Theme.primary : Theme.text
+        }
+
+        // ink copy, clipped to the part of the filled indicator over this workspace
+        Item {
+          id: inkClip
+          x: indicator.x - row.x - ws.x
+          width: indicator.width
+          height: ws.height
+          clip: true
+          visible: root.focused && indicator.visible && x < ws.width && x + width > 0
+          WorkspaceContent {
+            x: content.x - inkClip.x
+            y: content.y
+            name: ws.modelData.name
+            apps: ws.apps
+            current: ws.current
+            labelColor: Theme.primaryInk
+            iconTint: Theme.primaryInk
           }
         }
 

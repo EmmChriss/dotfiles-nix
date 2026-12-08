@@ -8,10 +8,11 @@ import Quickshell
 // (MIT, Copyright (c) 2025 Avenge Media LLC)
 Singleton {
   // --- palette ---
-  readonly property color primary: "#42a5f5"
-  readonly property color primaryInk: "#ffffff"
-  readonly property color primaryContainer: "#1976d2"
-  readonly property color secondary: "#8ab4f8"
+  // accents are white with dark ink on top (inverted), not DMS blue
+  readonly property color primary: "#ffffff"
+  readonly property color primaryInk: "#1a1c1e"
+  readonly property color primaryContainer: "#ffffff"
+  readonly property color secondary: "#c4c7c5"
   readonly property color surface: "#1a1c1e"
   readonly property color surfaceContainer: "#1e2023"
   readonly property color surfaceContainerHigh: "#292b2f"
@@ -24,7 +25,7 @@ Singleton {
   readonly property color warning: "#ffd54f"
   readonly property color success: "#81c995"
   // graph series
-  readonly property color cpuColor: primary
+  readonly property color cpuColor: "#42a5f5"
   readonly property color loadColor: "#ce93d8"
   readonly property color memColor: success
   readonly property color swapColor: warning
