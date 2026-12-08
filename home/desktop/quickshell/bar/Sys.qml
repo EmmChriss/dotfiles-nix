@@ -16,35 +16,28 @@ Singleton {
   // --- memory ---
   property real memAvailGiB: 0
   property real memTotalGiB: 0
-  property int memUsedPct: 0
+  readonly property int memUsedPct: memTotalGiB > 0 ? Math.round(100 * (1 - memAvailGiB / memTotalGiB)) : 0
   property real swapUsedGiB: 0
   property real swapTotalGiB: 0
   readonly property int swapUsedPct: swapTotalGiB > 0 ? Math.round(100 * swapUsedGiB / swapTotalGiB) : 0
   property int cores: 1
 
   // --- history (0..1 per sample, newest last) ---
-  // 15 minutes of history: one point per 5 s, each the mean of that window's
-  // 1 s samples (so short spikes still show)
+  // 15 minutes of history, one point per 5 s sample. The cpu value is the usage
+  // over the whole 5 s (jiffy delta), so short spikes still count; the kernel
+  // only updates loadavg every 5 s anyway.
   readonly property int historyInterval: 5
   readonly property int historySize: 180
-  property var _acc: [0, 0, 0, 0]
-  property int _accN: 0
   property var cpuHistory: []
   property var loadHistory: []     // load / cores
   property var memHistory: []
   property var swapHistory: []
   function _push(list, v) { return list.concat([Math.max(0, Math.min(1, v))]).slice(-historySize); }
   function sample() {
-    const v = [cpuUsage / 100, Number(load) / cores, memUsedPct / 100, swapUsedPct / 100];
-    _acc = _acc.map((a, i) => a + v[i]);
-    if (++_accN < historyInterval) return;
-    const m = _acc.map(a => a / _accN);
-    _acc = [0, 0, 0, 0];
-    _accN = 0;
-    cpuHistory = _push(cpuHistory, m[0]);
-    loadHistory = _push(loadHistory, m[1]);
-    memHistory = _push(memHistory, m[2]);
-    swapHistory = _push(swapHistory, m[3]);
+    cpuHistory = _push(cpuHistory, cpuUsage / 100);
+    loadHistory = _push(loadHistory, Number(load) / cores);
+    memHistory = _push(memHistory, memUsedPct / 100);
+    swapHistory = _push(swapHistory, swapUsedPct / 100);
   }
 
   // --- battery (sysfs; UPower is not running on this system) ---
@@ -103,12 +96,9 @@ Singleton {
   property bool rapidChargeAvailable: false
 
   // --- storage (df, Theme.storageMounts) ---
-  // [{ path, size, avail (bytes), low (bytes, 0 = not watched), isLow, isCritical }]
+  // [{ path, size, avail (bytes), isLow, isCritical }]
   property var storage: []
   readonly property var storageLow: storage.filter(s => s.isLow)
-
-  // --- vpn ---
-  property bool vpnUp: false
 
   // --- keyboard (hyprctl -j devices, main keyboard) ---
   property var keyboard: null
@@ -143,6 +133,7 @@ Singleton {
     rapidSet.running = true;
   }
   function refreshStorage() { dfProc.running = true; }
+  function refreshBattery() { bat.reload(); }
   // bytes -> "512M", "8.2G", "236G", "1.2T"
   function fmtBytes(b: real): string {
     const g = b / 1073741824;
@@ -151,22 +142,24 @@ Singleton {
     if (g < 1024) return `${Math.round(g)}G`;
     return `${(g / 1024).toFixed(1)}T`;
   }
-  function toggleVpn() {
-    Quickshell.execDetached(["systemctl", vpnUp ? "stop" : "start", `wg-quick-${Theme.vpnInterface}.service`]);
-  }
-  function run(cmd) {
-    Quickshell.execDetached(cmd);
-  }
-  function runInTerminal(cmd) {
-    Quickshell.execDetached(Theme.terminal.concat(cmd));
-  }
 
+  // the reloads finish asynchronously, so each history point is the previous tick's values
   Timer {
-    interval: 1000; running: true; repeat: true; triggeredOnStart: true
-    onTriggered: { root.sample(); stat.reload(); loadavg.reload(); meminfo.reload(); vpnCheck.running = true; }
+    interval: root.historyInterval * 1000; running: true; repeat: true; triggeredOnStart: true
+    onTriggered: { root.sample(); stat.reload(); loadavg.reload(); meminfo.reload(); }
+  }
+  // battery: udev reports plug/unplug and status changes right away; energy and
+  // power drift without events, so they're polled (often only while the battery
+  // popup shows them)
+  property bool batteryDetail: false
+  EventStream {
+    command: ["udevadm", "monitor", "--udev", "--subsystem-match=power_supply"]
+    accept: line => line.startsWith("UDEV ")
+    debounce: 200
+    onFired: bat.reload()
   }
   Timer {
-    interval: 5000; running: true; repeat: true; triggeredOnStart: true
+    interval: root.batteryDetail ? 5000 : 30000; running: true; repeat: true; triggeredOnStart: true
     onTriggered: bat.reload()
   }
   Timer {
@@ -201,7 +194,6 @@ Singleton {
       root.memTotalGiB = total / 1048576;
       root.swapTotalGiB = kb("SwapTotal") / 1048576;
       root.swapUsedGiB = (kb("SwapTotal") - kb("SwapFree")) / 1048576;
-      if (total > 0) root.memUsedPct = Math.round(100 * (1 - avail / total));
     }
   }
   FileView {
@@ -260,7 +252,7 @@ Singleton {
         root.storage = Theme.storageMounts.filter(c => byTarget[c.path]).map(c => {
           const d = byTarget[c.path];
           const low = (c.low ?? 0) * 1073741824;
-          return { path: c.path, size: d.size, avail: d.avail, low: low,
+          return { path: c.path, size: d.size, avail: d.avail,
                    isLow: low > 0 && d.avail < low, isCritical: low > 0 && d.avail < low / 2 };
         });
       }
@@ -282,12 +274,6 @@ Singleton {
   Process {
     id: rapidSet
     onExited: rapidStatus.running = true
-  }
-
-  Process {
-    id: vpnCheck
-    command: ["test", "-e", `/sys/class/net/${Theme.vpnInterface}`]
-    onExited: code => root.vpnUp = code === 0
   }
 
   Process {

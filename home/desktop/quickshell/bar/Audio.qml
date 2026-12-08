@@ -13,7 +13,6 @@ Singleton {
   readonly property bool muted: sink?.audio?.muted ?? true
   readonly property real micVolume: source?.audio?.volume ?? 0
   readonly property bool micMuted: source?.audio?.muted ?? true
-  readonly property bool bluetooth: sink?.properties?.["device.api"] === "bluez5"
   readonly property var sinks: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && n.audio)
   // what the sound comes out of, like waybar's format-icons: the active output
   // route's port type (alsa) or the device form factor (bluetooth). Quickshell
@@ -46,8 +45,23 @@ Singleton {
       }
     }
   }
-  // routes change on plug/unplug without any node property changing
-  Timer { interval: 3000; running: root.deviceId !== ""; repeat: true; triggeredOnStart: true; onTriggered: kindProc.running = true }
+  // routes change on plug/unplug without any node property changing, but the
+  // device object does: re-read it when pw-mon reports the sink's device changed
+  // (also fires on hardware volume steps; debounced, then one pw-dump)
+  property string _evKind: ""
+  property string _evId: ""
+  EventStream {
+    command: ["pw-mon", "-N", "-a", "-o"]
+    accept: line => {
+      const head = line.match(/^(added|changed|removed):$/);
+      if (head) { root._evKind = head[1]; root._evId = ""; return false; }
+      const id = line.match(/^\tid: (\d+)$/);
+      if (id) { root._evId = id[1]; return false; }
+      return root._evKind === "changed" && root._evId === root.deviceId
+        && line.includes("type: PipeWire:Interface:Device");
+    }
+    onFired: if (root.deviceId !== "") kindProc.running = true
+  }
   readonly property string micIcon: micMuted ? "mic_off" : "mic"
 
   PwObjectTracker { objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource] }

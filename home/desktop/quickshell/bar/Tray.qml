@@ -16,16 +16,17 @@ Pill {
       id: item
       required property SystemTrayItem modelData
       implicitWidth: 16
-      implicitHeight: 16
+      implicitHeight: Theme.barHeight   // full height: clickable at the screen edge
       IconImage {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: 16; height: 16
         source: item.modelData.icon
         asynchronous: true
       }
       MouseArea {
         anchors.fill: parent
-        anchors.margins: -4
-        anchors.topMargin: -(Theme.edgeReach + (Theme.pillHeight - item.height) / 2)   // up to the screen edge
+        anchors.leftMargin: -4
+        anchors.rightMargin: -4
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: m => {

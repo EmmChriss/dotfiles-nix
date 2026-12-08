@@ -11,7 +11,6 @@ Singleton {
   // accents are white with dark ink on top (inverted), not DMS blue
   readonly property color primary: "#ffffff"
   readonly property color primaryInk: "#1a1c1e"
-  readonly property color primaryContainer: "#ffffff"
   readonly property color secondary: "#c4c7c5"
   readonly property color surface: "#1a1c1e"
   readonly property color surfaceContainer: "#1e2023"
@@ -30,6 +29,8 @@ Singleton {
   readonly property color memColor: success
   readonly property color swapColor: warning
   function alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a); }
+  // status color: error when critical, warning when low, otherwise `ok`
+  function severity(critical: bool, low: bool, ok: color): color { return critical ? error : low ? warning : ok; }
 
   // --- type ---
   readonly property string font: "DejaVu Sans"
@@ -43,9 +44,6 @@ Singleton {
   readonly property int barHeight: 34
   readonly property int pillHeight: 26
   readonly property int barPadding: 6
-  // gap between a pill and the screen's top edge; mouse areas reach up over it, so
-  // modules work with the cursor pushed against the top edge
-  readonly property int edgeReach: (barHeight - pillHeight) / 2
   readonly property int spacing: 6
   readonly property int popoutRadius: 24
   readonly property int cardRadius: 18
@@ -56,7 +54,6 @@ Singleton {
   readonly property list<real> curveDecel: [0.05, 0.7, 0.1, 1, 1, 1]
   readonly property list<real> curveAccel: [0.3, 0, 0.8, 0.15, 1, 1]
   readonly property list<real> curveSpatial: [0.42, 1.67, 0.21, 0.9, 1, 1]   // springy (switch thumb)
-  readonly property list<real> curveSoftSpatial: [0.38, 1.21, 0.22, 1, 1, 1]  // gentle overshoot
   readonly property list<real> curveEffects: [0.34, 0.8, 0.34, 1, 1, 1]
   readonly property int durSpatial: 350
   readonly property int durEffects: 200
@@ -87,5 +84,4 @@ Singleton {
     { path: "/mnt/data", low: 0 },
     { path: "/mnt/win", low: 0 },
   ]
-  readonly property var terminal: ["uwsm-app", "--", "alacritty", "-e"]
 }

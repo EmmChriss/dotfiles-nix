@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 // Destructive actions need a second click within 4s.
 Popout {
@@ -11,7 +12,7 @@ Popout {
     if (confirm && armed !== name) { armed = name; disarm.restart(); return; }
     armed = "";
     root.dismissed();
-    Sys.run(cmd);
+    Quickshell.execDetached(cmd);
   }
   Timer { id: disarm; interval: 4000; onTriggered: root.armed = "" }
 

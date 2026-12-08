@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 
 Popout {
   id: root
@@ -91,11 +90,11 @@ Popout {
     icon: "vpn_lock"
     title: "VPN"
     titleDetail: Theme.vpnInterface
-    subtitle: Sys.vpnUp ? "Connected" : "Off"
-    subtitleDetail: Sys.vpnUp ? (Net.addresses[Theme.vpnInterface] ?? [])[0] ?? "" : ""
+    subtitle: Net.vpnUp ? "Connected" : "Off"
+    subtitleDetail: Net.vpnUp ? Net.addresses[Theme.vpnInterface][0] ?? "" : ""
     hasSwitch: true
-    checked: Sys.vpnUp
-    onToggled: Sys.toggleVpn()
+    checked: Net.vpnUp
+    onToggled: Net.toggleVpn()
   }
 
   // ---------------- Bluetooth (same layout as Wi-Fi) ----------------

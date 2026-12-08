@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -11,12 +10,16 @@ import Quickshell.Hyprland
 // closes on outside click (focus grab) or Escape.
 PanelWindow {
   id: root
-  required property var bar
-  required property Item anchorItem
-  property bool open: false
+  // the bar module this popup belongs to: open while its popup name is the bar's
+  // openPopup, positioned under it
+  required property Pill pill
+  readonly property var bar: pill.bar
+  readonly property Item anchorItem: pill
+  readonly property bool open: bar.openPopup === pill.popup
   property int contentWidth: 360
   default property alias content: body.data
   signal dismissed()
+  onDismissed: bar.openPopup = ""
 
   readonly property int pad: 14
   readonly property int shadow: 18
@@ -51,48 +54,21 @@ PanelWindow {
     onCleared: root.dismissed()
   }
 
-  Rectangle {
+  FloatingCard {
     id: card
     x: root.shadow
     y: Theme.gap
     width: root.contentWidth
     height: root.targetHeight
     radius: Theme.popoutRadius
-    color: Theme.surfaceContainer
-    border.color: Theme.alpha(Theme.outline, 0.15)
-    border.width: 1
-    clip: true
+    clipContent: true
+    shown: root.open
+    onHidden: root.visible = false
+    transformOrigin: Item.Top
     focus: true
     Keys.onEscapePressed: root.dismissed()
 
     Behavior on height { Anim { duration: 220; easing.bezierCurve: Theme.curveDecel } }
-
-    opacity: root.open ? 1 : 0
-    scale: root.open ? 1 : 0.92
-    transformOrigin: Item.Top
-    Behavior on opacity {
-      Anim {
-        duration: root.open ? Theme.durEnter : Theme.durExit
-        easing.bezierCurve: root.open ? Theme.curveDecel : Theme.curveAccel
-      }
-    }
-    Behavior on scale {
-      Anim {
-        duration: root.open ? Theme.durEnter : Theme.durExit
-        easing.bezierCurve: root.open ? Theme.curveDecel : Theme.curveAccel
-      }
-    }
-    onOpacityChanged: if (opacity === 0 && !root.open) root.visible = false
-
-    layer.enabled: true
-    layer.effect: MultiEffect {
-      shadowEnabled: true
-      shadowColor: "black"
-      shadowOpacity: 0.45
-      shadowBlur: 0.8
-      shadowVerticalOffset: 4
-      blurMax: 24
-    }
 
     Column {
       id: body

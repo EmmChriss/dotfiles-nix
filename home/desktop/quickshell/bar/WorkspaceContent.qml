@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 // One workspace's label + app icons. Workspaces draws it twice: in normal
 // colors, and in ink colors clipped to the active indicator so the inversion
@@ -6,8 +7,10 @@ import QtQuick
 Row {
   id: root
   required property string name
-  // one entry per app: { appId, title, count, active }
-  required property var apps
+  // app keys, and key -> { appId, title, count, active }. Keyed so a title or
+  // focus change updates the icons in place instead of recreating them.
+  required property var keys
+  required property var info
   property bool current: false
   property color labelColor: Theme.text
   property color iconTint: Theme.text
@@ -23,22 +26,24 @@ Row {
   }
 
   Repeater {
-    model: root.apps
+    model: ScriptModel { values: root.keys }
     Item {
-      required property var modelData
+      id: app
+      required property string modelData
+      readonly property var entry: root.info[modelData] ?? ({ appId: "", title: "", count: 0, active: false })
       anchors.verticalCenter: parent.verticalCenter
       implicitWidth: 16
       implicitHeight: 16
       AppIcon {
         anchors.fill: parent
-        appId: parent.modelData.appId
-        title: parent.modelData.title
+        appId: app.entry.appId
+        title: app.entry.title
         tint: root.iconTint
-        opacity: parent.modelData.active || root.current ? 1 : 0.65
+        opacity: app.entry.active || root.current ? 1 : 0.65
         Behavior on tint { CAnim {} }
       }
       Rectangle {
-        visible: parent.modelData.count > 1
+        visible: app.entry.count > 1
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: -3
@@ -46,7 +51,7 @@ Row {
         color: Theme.surfaceContainerHighest
         StyledText {
           anchors.centerIn: parent
-          text: parent.parent.modelData.count
+          text: app.entry.count
           font.pixelSize: 8
           font.bold: true
         }

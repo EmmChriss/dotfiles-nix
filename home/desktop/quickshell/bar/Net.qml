@@ -19,11 +19,15 @@ Singleton {
     .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
   readonly property bool connected: wired !== null || wifiNetwork !== null
   readonly property int connectivity: Networking.connectivity
-  readonly property bool online: connectivity === NetworkConnectivity.Full
 
   // ifname -> ["192.168.0.10/24", ...] (IPv4 first)
   property var addresses: ({})
   function ipOf(dev): string { return (addresses[dev?.name] ?? [])[0] ?? ""; }
+  // wg-quick isn't NM-managed: up when its interface exists (ip monitor sees it)
+  readonly property bool vpnUp: addresses[Theme.vpnInterface] !== undefined
+  function toggleVpn() {
+    Quickshell.execDetached(["systemctl", vpnUp ? "stop" : "start", `wg-quick-${Theme.vpnInterface}.service`]);
+  }
 
   function signalIcon(strength: real): string {
     return strength >= 0.66 ? "wifi" : strength >= 0.33 ? "wifi_2_bar" : "wifi_1_bar";
@@ -75,15 +79,16 @@ Singleton {
       }
     }
   }
+  function refresh() { ipProc.running = true; connProc.running = true; connectivityProc.running = true; }
+  // event-driven: NM state changes (devices, connections, connectivity) and
+  // kernel address/link changes (also covers wg-quick, which NM doesn't manage);
+  // a slow poll as a safety net
+  EventStream { command: ["nmcli", "monitor"]; onFired: root.refresh() }
+  EventStream { command: ["ip", "monitor", "address", "link"]; onFired: ipProc.running = true }
   Timer {
-    interval: 5000; running: true; repeat: true; triggeredOnStart: true
-    onTriggered: { ipProc.running = true; connProc.running = true; connectivityProc.running = true; }
+    interval: 60000; running: true; repeat: true; triggeredOnStart: true
+    onTriggered: root.refresh()
   }
-  // refresh addresses quickly when a connection comes or goes
-  onConnectedChanged: ipRefresh.restart()
-  onWifiNetworkChanged: ipRefresh.restart()
-  Timer { id: ipRefresh; interval: 1500; onTriggered: { ipProc.running = true; connProc.running = true; connectivityProc.running = true; } }
-  onConnectivityChanged: ipRefresh.restart()
 
   // NM's connectivity per device (best of IPv4/IPv6): 0 unknown, 1 none, 2 portal,
   // 3 limited, 4 full. Quickshell only exposes the global state.
@@ -112,9 +117,7 @@ Singleton {
   readonly property var adapter: Bluetooth.defaultAdapter
   readonly property bool btEnabled: adapter?.enabled ?? false
   readonly property bool btBlocked: adapter?.state === BluetoothAdapterState.Blocked
-  readonly property var btDevices: Bluetooth.devices.values.filter(d => d.paired || d.connected)
-    .sort((a, b) => b.connected - a.connected)
-  readonly property var btConnected: btDevices.filter(d => d.connected)
+  readonly property var btConnected: Bluetooth.devices.values.filter(d => d.connected)
   // paired-but-disconnected first, then discovered ones that have a name
   readonly property var btOthers: Bluetooth.devices.values
     .filter(d => !d.connected && (d.paired || d.name))

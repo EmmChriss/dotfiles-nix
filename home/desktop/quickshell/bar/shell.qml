@@ -10,6 +10,8 @@ ShellRoot {
     Bar {}
   }
 
+  Osd { bars: bars.instances }
+
   // e.g. `qs -c bar ipc call bar toggle network` (network | audio | system | battery | keyboard | calendar | power)
   IpcHandler {
     target: "bar"
