@@ -167,7 +167,7 @@
         "bluez5.enable-sbc-xq" = true;
         "bluez5.enable-msbc" = true;
       };
-      "wireplumber-settings" = {
+      "wireplumber.settings" = {
         # do not switch to headset profile ever
         "bluetooth.autoswitch-to-headset-profile" = false;
       };
