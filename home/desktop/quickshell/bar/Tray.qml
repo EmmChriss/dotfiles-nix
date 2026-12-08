@@ -25,6 +25,7 @@ Pill {
       MouseArea {
         anchors.fill: parent
         anchors.margins: -4
+        anchors.topMargin: -(Theme.edgeReach + (Theme.pillHeight - item.height) / 2)   // up to the screen edge
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         cursorShape: Qt.PointingHandCursor
         onClicked: m => {

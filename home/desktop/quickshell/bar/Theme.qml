@@ -43,6 +43,9 @@ Singleton {
   readonly property int barHeight: 34
   readonly property int pillHeight: 26
   readonly property int barPadding: 6
+  // gap between a pill and the screen's top edge; mouse areas reach up over it, so
+  // modules work with the cursor pushed against the top edge
+  readonly property int edgeReach: (barHeight - pillHeight) / 2
   readonly property int spacing: 6
   readonly property int popoutRadius: 24
   readonly property int cardRadius: 18

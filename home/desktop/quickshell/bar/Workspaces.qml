@@ -26,7 +26,7 @@ Rectangle {
   radius: height / 2
   color: Theme.surfaceContainerHigh
 
-  WheelArea { onScrolled: s => root.cycle(-s) }
+  WheelArea { anchors.topMargin: -Theme.edgeReach; onScrolled: s => root.cycle(-s) }
 
   Rectangle {
     id: indicator
@@ -121,6 +121,7 @@ Rectangle {
         MouseArea {
           id: mouse
           anchors.fill: parent
+          anchors.topMargin: -(Theme.edgeReach + (Theme.pillHeight - ws.height) / 2)   // up to the screen edge
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           onClicked: ws.modelData.activate()

@@ -31,6 +31,7 @@ Item {
   MouseArea {
     id: mouse
     anchors.fill: parent
+    anchors.topMargin: -Theme.edgeReach
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     property real acc: 0

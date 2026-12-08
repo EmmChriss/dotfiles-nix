@@ -183,7 +183,10 @@ PanelWindow {
           FixedText { text: `${Sys.backlight}%`; color: audioPill.ink }
         }
         // scrolling over brightness changes brightness, elsewhere volume
-        WheelArea { onScrolled: s => Sys.setBacklight(Sys.backlight + s * 5) }
+        WheelArea {
+          anchors.topMargin: -(Theme.edgeReach + (Theme.pillHeight - parent.height) / 2)   // up to the screen edge
+          onScrolled: s => Sys.setBacklight(Sys.backlight + s * 5)
+        }
       }
     }
 
