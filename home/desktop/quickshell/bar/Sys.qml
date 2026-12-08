@@ -3,8 +3,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Networking
 
-// Polled system state: cpu, memory, battery, backlight, vpn, keyboard layout.
+// System state: cpu, memory, disk / network throughput, battery, backlight,
+// rapid charge, storage, keyboard layout.
 Singleton {
   id: root
 
@@ -16,13 +18,32 @@ Singleton {
   // --- memory ---
   property real memAvailGiB: 0
   property real memTotalGiB: 0
-  readonly property int memUsedPct: memTotalGiB > 0 ? Math.round(100 * (1 - memAvailGiB / memTotalGiB)) : 0
-  property real swapUsedGiB: 0
+  readonly property real memUsedGiB: memTotalGiB - memAvailGiB
+  readonly property int memUsedPct: memTotalGiB > 0 ? Math.round(100 * memUsedGiB / memTotalGiB) : 0
+  property real swapFreeGiB: 0
   property real swapTotalGiB: 0
-  readonly property int swapUsedPct: swapTotalGiB > 0 ? Math.round(100 * swapUsedGiB / swapTotalGiB) : 0
   property int cores: 1
 
-  // --- history (0..1 per sample, newest last) ---
+  // --- disk / network throughput (bytes/s, over the last sample interval) ---
+  // disks: whole devices in /proc/diskstats (sectors are always 512 bytes there);
+  // network: NetworkManager's wired / wifi devices (no lo, VPN or bridges, so
+  // tunnelled traffic isn't counted twice)
+  property real ioRead: 0
+  property real ioWrite: 0
+  property real netRx: 0
+  property real netTx: 0
+  property var _lastIo: null
+  property var _lastNet: null
+  // bytes/s -> "512B", "12K", "1.2M", "1.1G" (binary units)
+  function fmtRate(b: real): string {
+    if (b < 1024) return `${Math.round(b)}B`;
+    if (b < 1048576) return `${Math.round(b / 1024)}K`;
+    if (b < 1073741824) return `${(b / 1048576).toFixed(1)}M`;
+    return `${(b / 1073741824).toFixed(1)}G`;
+  }
+
+  // --- history (newest last): cpu and load as 0..1 (load / cores), available memory
+  // and free swap in GiB, io and net in bytes/s ---
   // 15 minutes of history, one point per 5 s sample. The cpu value is the usage
   // over the whole 5 s (jiffy delta), so short spikes still count; the kernel
   // only updates loadavg every 5 s anyway.
@@ -30,14 +51,22 @@ Singleton {
   readonly property int historySize: 180
   property var cpuHistory: []
   property var loadHistory: []     // load / cores
-  property var memHistory: []
-  property var swapHistory: []
-  function _push(list, v) { return list.concat([Math.max(0, Math.min(1, v))]).slice(-historySize); }
+  property var memHistory: []      // GiB available
+  property var swapHistory: []     // GiB free
+  property var ioReadHistory: []
+  property var ioWriteHistory: []
+  property var netRxHistory: []
+  property var netTxHistory: []
+  function _push(list, v) { return list.concat([Math.max(0, v)]).slice(-historySize); }
   function sample() {
     cpuHistory = _push(cpuHistory, cpuUsage / 100);
     loadHistory = _push(loadHistory, Number(load) / cores);
-    memHistory = _push(memHistory, memUsedPct / 100);
-    swapHistory = _push(swapHistory, swapUsedPct / 100);
+    memHistory = _push(memHistory, memAvailGiB);
+    swapHistory = _push(swapHistory, swapFreeGiB);
+    ioReadHistory = _push(ioReadHistory, ioRead);
+    ioWriteHistory = _push(ioWriteHistory, ioWrite);
+    netRxHistory = _push(netRxHistory, netRx);
+    netTxHistory = _push(netTxHistory, netTx);
   }
 
   // --- battery (sysfs; UPower is not running on this system) ---
@@ -96,9 +125,9 @@ Singleton {
   property bool rapidChargeAvailable: false
 
   // --- storage (df, Theme.storageMounts) ---
-  // [{ path, size, avail (bytes), isLow, isCritical }]
+  // [{ path, size, avail (bytes), usedPct, isWarning, isCritical }]
   property var storage: []
-  readonly property var storageLow: storage.filter(s => s.isLow)
+  readonly property var storageLow: storage.filter(s => s.isWarning || s.isCritical)
 
   // --- keyboard (hyprctl -j devices, main keyboard) ---
   property var keyboard: null
@@ -146,7 +175,7 @@ Singleton {
   // the reloads finish asynchronously, so each history point is the previous tick's values
   Timer {
     interval: root.historyInterval * 1000; running: true; repeat: true; triggeredOnStart: true
-    onTriggered: { root.sample(); stat.reload(); loadavg.reload(); meminfo.reload(); }
+    onTriggered: { root.sample(); stat.reload(); loadavg.reload(); meminfo.reload(); diskstats.reload(); netdev.reload(); }
   }
   // battery: udev reports plug/unplug and status changes right away; energy and
   // power drift without events, so they're polled (often only while the battery
@@ -182,6 +211,45 @@ Singleton {
     }
   }
   FileView {
+    id: diskstats; path: "/proc/diskstats"
+    onLoaded: {
+      let r = 0, w = 0;
+      for (const line of text().split("\n")) {
+        const f = line.trim().split(/\s+/);
+        if (!/^(nvme\d+n\d+|sd[a-z]+|vd[a-z]+|mmcblk\d+)$/.test(f[2] ?? "")) continue;
+        r += Number(f[5]) * 512;
+        w += Number(f[9]) * 512;
+      }
+      const now = Date.now(), last = root._lastIo;
+      if (last && now > last.t) {
+        root.ioRead = Math.max(0, (r - last.r) * 1000 / (now - last.t));
+        root.ioWrite = Math.max(0, (w - last.w) * 1000 / (now - last.t));
+      }
+      root._lastIo = { t: now, r, w };
+    }
+  }
+  FileView {
+    id: netdev; path: "/proc/net/dev"
+    onLoaded: {
+      const names = Net.devices.filter(d => d.type === DeviceType.Wifi || d.type === DeviceType.Wired).map(d => d.name);
+      let rx = 0, tx = 0;
+      for (const line of text().split("\n")) {
+        const i = line.indexOf(":");
+        if (i < 0 || !names.includes(line.slice(0, i).trim())) continue;
+        const f = line.slice(i + 1).trim().split(/\s+/);
+        rx += Number(f[0]);
+        tx += Number(f[8]);
+      }
+      const now = Date.now(), last = root._lastNet;
+      // a device appearing / disappearing jumps the sums: skip that interval
+      if (last && now > last.t && last.n === names.join()) {
+        root.netRx = Math.max(0, (rx - last.rx) * 1000 / (now - last.t));
+        root.netTx = Math.max(0, (tx - last.tx) * 1000 / (now - last.t));
+      }
+      root._lastNet = { t: now, rx, tx, n: names.join() };
+    }
+  }
+  FileView {
     id: loadavg; path: "/proc/loadavg"
     onLoaded: root.load = Number(text().split(" ")[0]).toFixed(2)
   }
@@ -193,7 +261,7 @@ Singleton {
       root.memAvailGiB = avail / 1048576;
       root.memTotalGiB = total / 1048576;
       root.swapTotalGiB = kb("SwapTotal") / 1048576;
-      root.swapUsedGiB = (kb("SwapTotal") - kb("SwapFree")) / 1048576;
+      root.swapFreeGiB = kb("SwapFree") / 1048576;
     }
   }
   FileView {
@@ -251,9 +319,10 @@ Singleton {
         }
         root.storage = Theme.storageMounts.filter(c => byTarget[c.path]).map(c => {
           const d = byTarget[c.path];
-          const low = (c.low ?? 0) * 1073741824;
-          return { path: c.path, size: d.size, avail: d.avail,
-                   isLow: low > 0 && d.avail < low, isCritical: low > 0 && d.avail < low / 2 };
+          const usedPct = d.size > 0 ? 100 * (1 - d.avail / d.size) : 0;
+          return { path: c.path, size: d.size, avail: d.avail, usedPct,
+                   isWarning: c.warning !== undefined && usedPct >= c.warning,
+                   isCritical: c.critical !== undefined && usedPct >= c.critical };
         });
       }
     }

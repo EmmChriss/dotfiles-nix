@@ -1,4 +1,5 @@
 //@ pragma UseQApplication
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -11,6 +12,10 @@ ShellRoot {
   }
 
   Osd { bars: bars.instances }
+
+  // Quickshell fills Hyprland's monitor list (and focusedMonitor) lazily, a second
+  // or two after start; ask right away so IPC toggles and the OSD work immediately
+  Component.onCompleted: Hyprland.refreshMonitors()
 
   // e.g. `qs -c bar ipc call bar toggle network` (network | audio | system | battery | keyboard | calendar | power)
   IpcHandler {

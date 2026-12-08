@@ -28,6 +28,10 @@ Singleton {
   readonly property color loadColor: "#ce93d8"
   readonly property color memColor: success
   readonly property color swapColor: warning
+  readonly property color ioReadColor: "#4db6ac"
+  readonly property color ioWriteColor: "#ff8a65"
+  readonly property color netRxColor: "#81d4fa"
+  readonly property color netTxColor: "#f48fb1"
   function alpha(c: color, a: real): color { return Qt.rgba(c.r, c.g, c.b, a); }
   // status color: error when critical, warning when low, otherwise `ok`
   function severity(critical: bool, low: bool, ok: color): color { return critical ? error : low ? warning : ok; }
@@ -75,13 +79,14 @@ Singleton {
   }
   readonly property string battery: "BAT0"
   readonly property string vpnInterface: "protonvpn"
-  // Mounts listed under Storage in the system popup (unmounted ones are skipped).
-  // low: free GiB below which the system module shows the mount, its free space
-  // and an icon (warning color; error below half of it). 0 = listed, not watched.
+  // Mounts listed under FS in the system popup (unmounted ones are skipped).
+  // warning / critical: % used at or above which the mount's gauge turns warning /
+  // error colored and the system module shows the mount, its free space and an
+  // icon. Leave one out to skip that level.
   readonly property var storageMounts: [
-    { path: "/", low: 10 },
-    { path: "/boot", low: 0.2 },
-    { path: "/mnt/data", low: 0 },
-    { path: "/mnt/win", low: 0 },
+    { path: "/", warning: 90, critical: 95 },
+    { path: "/boot", warning: 90, critical: 95 },
+    { path: "/mnt/data", warning: 90, critical: 95 },
+    { path: "/mnt/win", warning: 90, critical: 95 },
   ]
 }

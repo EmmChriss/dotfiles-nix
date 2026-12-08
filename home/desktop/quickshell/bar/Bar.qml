@@ -209,7 +209,7 @@ PanelWindow {
         }
         FixedText { sample: "00.0G"; text: `${Sys.memAvailGiB.toFixed(1)}G`; color: systemPill.ink }
       }
-      // watched mounts below their Theme.storageMounts threshold
+      // watched mounts at or above their Theme.storageMounts warning / critical % used
       Repeater {
         model: Sys.storageLow
         RowLayout {

@@ -1,10 +1,17 @@
 import QtQuick
 
-// History plot, 0–100 % on the y axis.
-// series: [{ data: [0..1, ...], color, fill }]
+// History plot. Values run 0..max on the y axis, with gridlines at quarters;
+// `label` / `rightLabel` turn a fraction of max (0, 0.25, .. 1) into the left /
+// right axis text (no right axis when rightLabel is null).
+// series: [{ data: [0..max, ...], color, fill, stack }], drawn in order; a stacked
+// series sits on top of the previous one (its values are added to it) and its fill
+// spans only the band between the two lines.
 Canvas {
   id: root
   property var series: []
+  property real max: 1
+  property var label: f => `${Math.round(f * 100)}%`
+  property var rightLabel: null
   property int samples: 60
   property int interval: 1          // seconds per sample, for the x axis labels
   function fmtSpan(s) { return s >= 120 ? `${+(s / 60).toFixed(1)}m` : `${s}s`; }
@@ -12,9 +19,11 @@ Canvas {
   property bool axes: false
 
   readonly property int leftPad: axes ? 34 : 0
+  readonly property int rightPad: axes && rightLabel ? 26 : 0
   readonly property int bottomPad: axes ? 16 : 0
 
   onSeriesChanged: requestPaint()
+  onMaxChanged: requestPaint()
   onWidthChanged: requestPaint()
   onHeightChanged: requestPaint()
 
@@ -25,7 +34,7 @@ Canvas {
   onPaint: {
     const ctx = getContext("2d");
     ctx.reset();
-    const x0 = leftPad, w = width - leftPad, h = height - bottomPad, lw = lineWidth;
+    const x0 = leftPad, w = width - leftPad - rightPad, h = height - bottomPad, lw = lineWidth;
     const step = w / Math.max(1, samples - 1);
 
     if (axes) {
@@ -41,7 +50,13 @@ Canvas {
         ctx.moveTo(x0, y);
         ctx.lineTo(x0 + w, y);
         ctx.stroke();
-        ctx.fillText(`${f * 100}%`, x0 - 6, Math.min(Math.max(y, 6), h - 6));
+        const ty = Math.min(Math.max(y, 6), h - 6);
+        ctx.textAlign = "right";
+        ctx.fillText(label(f), x0 - 6, ty);
+        if (rightLabel) {
+          ctx.textAlign = "left";
+          ctx.fillText(rightLabel(f), x0 + w + 6, ty);
+        }
       }
       ctx.textBaseline = "alphabetic";
       const span = samples * interval;
@@ -53,16 +68,23 @@ Canvas {
       ctx.fillText("now", x0 + w, height - 3);
     }
 
+    const yOf = v => h - lw / 2 - Math.max(0, Math.min(1, v / max)) * (h - lw);
+    let prev = [];   // previous series' (stacked) values, aligned to the newest sample
     for (const s of series) {
-      const d = s.data ?? [];
-      if (d.length < 2) continue;
+      const raw = s.data ?? [];
+      if (raw.length < 2) { prev = []; continue; }
+      const base = raw.map((_, i) => s.stack ? (prev[prev.length - raw.length + i] ?? 0) : 0);
+      const d = raw.map((v, i) => v + base[i]);
+      prev = d;
       const off = samples - d.length;
-      const pts = d.map((v, i) => [x0 + (off + i) * step, h - lw / 2 - Math.max(0, Math.min(1, v)) * (h - lw)]);
+      const xOf = i => x0 + (off + i) * step;
+      const pts = d.map((v, i) => [xOf(i), yOf(v)]);
       if (s.fill) {
         ctx.beginPath();
-        ctx.moveTo(pts[0][0], h);
+        if (s.stack) ctx.moveTo(xOf(0), yOf(base[0])); else ctx.moveTo(pts[0][0], h);
         for (const p of pts) ctx.lineTo(p[0], p[1]);
-        ctx.lineTo(pts[pts.length - 1][0], h);
+        if (s.stack) for (let i = base.length - 1; i >= 0; i--) ctx.lineTo(xOf(i), yOf(base[i]));
+        else ctx.lineTo(pts[pts.length - 1][0], h);
         ctx.closePath();
         ctx.fillStyle = css(s.color, 0.25);
         ctx.fill();
