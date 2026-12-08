@@ -36,11 +36,14 @@ Item {
     source: root.path
     asynchronous: true
     layer.enabled: true
+    // colorization only sets hue/saturation and keeps the pixel's lightness, so
+    // lightness comes from brightness: lifted for a light tint, pushed down for a
+    // dark one (the ink color on the active workspace indicator)
     layer.effect: MultiEffect {
       saturation: -1
       colorization: 1
       colorizationColor: root.tint
-      brightness: 0.35
+      brightness: root.tint.hslLightness < 0.5 ? -0.8 : 0.35
       contrast: 0.6
     }
   }
