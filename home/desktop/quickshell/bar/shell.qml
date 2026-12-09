@@ -1,4 +1,6 @@
 //@ pragma UseQApplication
+// no extra render threads
+//@ pragma Env QSG_RENDER_LOOP=basic
 import QtQuick
 import Quickshell
 import Quickshell.Io

@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  config,
+  pkgs,
+  ...
+}: let
   # Human-readable names for hyprland's layout/variant lists, from xkeyboard-config.
   # usage: xkb-layout-names us,hu,ro ,qwerty  ->  "code<TAB>variant<TAB>description" per layout
   xkb-layout-names = pkgs.writeShellApplication {
@@ -29,6 +33,16 @@ in {
     configs.bar = ./bar;
     activeConfig = "bar";
     systemd.enable = true;
+  };
+  systemd.user.services.quickshell.Service = {
+    # protected from reclaim
+    MemoryLow = "256M";
+    # smaller footprint: no GTK platform theme, Mesa-only EGL
+    UnsetEnvironment = ["QT_QPA_PLATFORMTHEME" "QT_STYLE_OVERRIDE"];
+    Environment = [
+      "__EGL_VENDOR_LIBRARY_FILENAMES=/run/opengl-driver/share/glvnd/egl_vendor.d/50_mesa.json"
+      "QS_ICON_THEME=${config.gtk.iconTheme.name}"
+    ];
   };
 
   # fonts used by the bar: text (Theme.font), window-rule glyphs (Theme.glyphFont), icons

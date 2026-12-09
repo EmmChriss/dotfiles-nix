@@ -10,8 +10,8 @@ Item {
   id: root
   required property var bar
   property Item activeItem: null
-  // this bar's monitor has focus: filled indicator; otherwise an outline
-  readonly property bool focused: Hyprland.focusedMonitor === bar.monitor
+  // this bar's monitor has keyboard focus: filled indicator; otherwise an outline
+  readonly property bool focused: Focus.monitor === bar.monitor
   readonly property int itemHeight: Theme.pillHeight - 6
 
   readonly property var workspaces: Hyprland.workspaces.values

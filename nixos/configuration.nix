@@ -268,7 +268,8 @@
   boot.kernel.sysctl = {
     # according to Arch Wiki, Pop OS uses these settings with zram
     # https://wiki.archlinux.org/title/Zram
-    "vm.swappiness" = 180;
+    # 100, not 180: zswap writes back to disk, so swap isn't cheaper than file IO
+    "vm.swappiness" = 100;
     "vm.watermark_boost_factor" = 0;
     "vm.watermark_scale_factor" = 125;
     "vm.page-cluster" = 0;
@@ -285,11 +286,11 @@
   boot.kernelModules = ["acpi_call"];
 
   boot.kernelParams = [
-    # enable zram compressed swap LRU
+    # zswap: compressed RAM cache in front of disk swap
     "zswap.enabled=1"
     "zswap.compressor=zstd"
     "zswap.max_pool_percent=50"
-    "zswap.shrinker_enabled=1"
+    "zswap.shrinker_enabled=0"
   ];
 
   # one small-ish static swapfile
@@ -311,11 +312,14 @@
     HandleLidSwitchExternalPower = "ignore";
   };
 
-  # system76 scheduler for extra performance
-  services.system76-scheduler = {
-    enable = true;
-    useStockConfig = true;
-  };
+  # keep the desktop resident under memory pressure;
+  # memory.low only applies if every ancestor cgroup grants it too
+  systemd.slices.user.sliceConfig.MemoryLow = "1G";
+  systemd.slices."user-".sliceConfig.MemoryLow = "1G";
+  systemd.services."user@".serviceConfig.MemoryLow = "1G";
+  systemd.user.slices.session.sliceConfig.MemoryLow = "512M";
+  # only for app.slice children that claim it
+  systemd.user.slices.app.sliceConfig.MemoryLow = "256M";
 
   # deduplicate files system-wide
   services.duperemove = {

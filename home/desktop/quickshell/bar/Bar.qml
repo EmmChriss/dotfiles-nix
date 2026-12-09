@@ -40,11 +40,10 @@ PanelWindow {
     const t = bar.focusedToplevel;
     const ws = bar.monitor?.activeWorkspace;
     if (visibleHere(t)) titleToplevel = t;
-    else if (Hyprland.focusedMonitor === bar.monitor) {
-      // popouts take focus and blank activeToplevel; keep the last title then
-      if (openPopup === "") titleToplevel = null;
-    }
-    // unfocused output: show a window of its visible workspace
+    // focused window is elsewhere (unfocused output, cursor-only monitor focus with
+    // follow_mouse = 2, or a popout blanking activeToplevel): keep the last title
+    // while it's still on the visible workspace, else show one of its windows
+    // (none on an empty workspace)
     else if (!titleToplevel || titleToplevel.workspace !== ws) titleToplevel = ws?.toplevels.values[0] ?? null;
   }
   Connections {
